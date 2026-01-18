@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Restaurant</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-4 min-h-screen flex flex-col">
+
+<h1 class="text-2xl font-bold mb-4 text-center">📊 Admin – Gestion Restaurant</h1>
+
+<!-- BOUTON AJOUT PRODUIT -->
+<section class="mb-4 flex justify-center">
+  <button class="bg-blue-600 text-white rounded px-4 py-2" onclick="openModal('addProductModal')">
+    ➕ Ajouter un produit
+  </button>
+</section>
+
+<!-- STOCK -->
+<section class="mb-6">
+  <h2 class="text-xl font-semibold mb-2">📦 Stock actuel</h2>
+  <div id="products" class="grid grid-cols-1 gap-3 max-h-72 overflow-y-auto"></div>
+</section>
+
+<!-- RECETTES -->
+<section class="mb-6">
+  <h2 class="text-xl font-semibold mb-2">💰 Historique des recettes (FCFA)</h2>
+  <div id="dailyRevenue" class="bg-white p-2 shadow rounded max-h-64 overflow-y-auto"></div>
+</section>
+
+<!-- MODAL DETAILS VENTES -->
+<div id="detailsModal" class="fixed inset-0 bg-black bg-opacity-50 hidden justify-center items-center z-50">
+  <div class="bg-white rounded shadow-lg w-11/12 sm:w-96 p-4 max-h-[80vh] overflow-y-auto">
+    <h2 class="text-lg font-bold mb-2" id="detailsModalTitle">Détails ventes</h2>
+    <div id="detailsContent" class="text-sm"></div>
+    <div class="flex justify-end mt-2">
+      <button class="bg-gray-400 text-white px-3 py-1 rounded" onclick="closeModal('detailsModal')">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL AJOUT PRODUIT -->
+<div id="addProductModal" class="fixed inset-0 bg-black bg-opacity-50 hidden justify-center items-center z-50">
+  <div class="bg-white rounded shadow-lg w-11/12 sm:w-96 p-4">
+    <h2 class="text-lg font-bold mb-2">Ajouter un produit</h2>
+    <input id="pname" class="p-2 border rounded w-full mb-2" placeholder="Nom du produit">
+    <input id="pprice" type="number" class="p-2 border rounded w-full mb-2" placeholder="Prix (FCFA)">
+    <input id="pstock" type="number" class="p-2 border rounded w-full mb-2" placeholder="Stock">
+    <div class="flex justify-end gap-2 mt-2">
+      <button class="bg-gray-400 text-white px-3 py-1 rounded" onclick="closeModal('addProductModal')">Annuler</button>
+      <button class="bg-blue-600 text-white px-3 py-1 rounded" onclick="submitProduct()">Ajouter</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* MODAL */
+function openModal(id) {
+  document.getElementById(id).classList.remove("hidden");
+  document.getElementById(id).classList.add("flex");
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.add("hidden");
+  document.getElementById(id).classList.remove("flex");
+}
+
+/* PRODUITS */
+async function fetchProducts() {
+  const res = await fetch("/products");
+  const products = await res.json();
+  const container = document.getElementById("products");
+  container.innerHTML = "";
+
+  products.forEach(p => {
+    container.innerHTML += `
+      <div class="bg-white shadow p-3 rounded">
+        <div class="font-bold text-lg">${p.name}</div>
+        <div class="text-sm text-gray-600">
+          Prix : ${p.price} FCFA<br>
+          Stock : ${p.stock}
+        </div>
+      </div>
+    `;
+  });
+}
+
+async function submitProduct() {
+  const name = document.getElementById("pname").value;
+  const price = Number(document.getElementById("pprice").value);
+  const stock = Number(document.getElementById("pstock").value);
+
+  if (!name || !price || !stock) { alert("Veuillez remplir tous les champs"); return; }
+
+  await fetch("/products", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, price, stock })
+  });
+
+  document.getElementById("pname").value = "";
+  document.getElementById("pprice").value = "";
+  document.getElementById("pstock").value = "";
+  closeModal("addProductModal");
+
+  fetchProducts();
+}
+
+/* RECETTES */
+async function fetchRevenue() {
+  const res = await fetch("/admin/revenues");
+  const data = await res.json();
+  const container = document.getElementById("dailyRevenue");
+  container.innerHTML = "";
+
+  if (data.length === 0) { container.innerHTML = "Aucune recette disponible"; return; }
+
+  data.forEach(d => {
+    const btn = document.createElement("button");
+    btn.className = "w-full text-left p-2 border-b hover:bg-gray-100 text-sm sm:text-base";
+    btn.innerHTML = `📅 ${d.date}<span class="float-right font-bold">${d.total} FCFA</span>`;
+    btn.onclick = () => loadDetails(d.date);
+    container.appendChild(btn);
+  });
+}
+
+/* DETAILS VENTES */
+async function loadDetails(date) {
+  const res = await fetch(`/admin/revenues/${date}`);
+  const sales = await res.json();
+  const content = document.getElementById("detailsContent");
+  document.getElementById("detailsModalTitle").innerText = `Ventes du ${date}`;
+  content.innerHTML = "";
+
+  if (sales.length === 0) {
+    content.innerHTML = "Aucune vente pour cette date";
+    openModal("detailsModal");
+    return;
+  }
+
+  sales.forEach(s => {
+    content.innerHTML += `
+      <div class="border-b py-1 text-sm sm:text-base">
+        ${s.product_name} — Qté : ${s.quantity} — <b>${s.total} FCFA</b>
+      </div>
+    `;
+  });
+
+  openModal("detailsModal");
+}
+
+/* INIT */
+fetchProducts();
+fetchRevenue();
+</script>
+
+</body>
+</html>

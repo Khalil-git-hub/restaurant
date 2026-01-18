@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Vendeur</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-100 p-4">
+<h1 class="text-xl font-bold text-center mb-4">🧾 Vente – Restaurant</h1>
+
+<input id="search" type="text" placeholder="🔍 Rechercher un produit..." class="w-full p-3 mb-4 rounded border focus:outline-none focus:ring">
+
+<div id="products" class="space-y-3"></div>
+
+<script>
+let allProducts = [];
+const productsDiv = document.getElementById("products");
+const searchInput = document.getElementById("search");
+
+/* CHARGER PRODUITS */
+fetch("/products")
+  .then(res => res.json())
+  .then(products => { allProducts = products; displayProducts(products); });
+
+/* AFFICHAGE PRODUITS */
+function displayProducts(products) {
+  productsDiv.innerHTML = "";
+  if (products.length === 0) {
+    productsDiv.innerHTML = `<div class="text-center text-gray-500">Aucun produit trouvé</div>`;
+    return;
+  }
+
+  products.forEach(p => {
+    productsDiv.innerHTML += `
+      <div class="bg-white p-4 rounded shadow">
+        <div class="font-bold text-lg">${p.name}</div>
+        <div class="text-sm text-gray-600">Prix : ${p.price} FCFA | Stock : ${p.stock}</div>
+        <div class="flex gap-3 mt-3">
+          <button onclick="sell(${p.id}, 1)" class="flex-1 bg-green-600 text-white py-2 rounded">Vendre 1</button>
+          <button onclick="sell(${p.id}, 0.5)" class="flex-1 bg-yellow-500 text-white py-2 rounded">Vendre ½</button>
+        </div>
+      </div>
+    `;
+  });
+}
+
+/* RECHERCHE */
+searchInput.addEventListener("input", () => {
+  const value = searchInput.value.toLowerCase();
+  displayProducts(allProducts.filter(p => p.name.toLowerCase().includes(value)));
+});
+
+/* VENTE */
+function sell(id, quantity) {
+  fetch("/sell", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, quantity })
+  })
+  .then(res => {
+    if (!res.ok) { res.text().then(t => alert(t)); return; }
+    alert("Vente enregistrée !");
+    location.reload();
+  });
+}
+</script>
+</body>
+</html>
